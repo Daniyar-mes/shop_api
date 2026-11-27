@@ -3,7 +3,15 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
 from .models import Product, Category, Review
-from .serializers import ProductSerializer, ProductDetailSerializer, CategorySerializer, CategoryDetailSerializer, ReviewSerializer, ReviewDetailSerializer
+from .serializers import (
+    ProductSerializer,
+    ProductDetailSerializer,
+    ProductReviewsSerializer,
+    CategorySerializer,
+    CategoryDetailSerializer,
+    ReviewSerializer,
+    ReviewDetailSerializer,
+)
 
 
 @api_view(http_method_names=['GET'])
@@ -70,3 +78,13 @@ def reviews_detail_api_view(request, id):
                         data={'error': 'review not found!'})
     data = ReviewDetailSerializer(review, many=False).data
     return Response(data=data)
+
+@api_view(http_method_names=['GET'])
+def products_reviews_list_api_view(request):
+    products = Product.objects.all()
+    data = ProductReviewsSerializer(products, many=True).data
+
+    return Response(
+        data=data,
+        status=status.HTTP_200_OK
+    )
