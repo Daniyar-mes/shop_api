@@ -1,7 +1,10 @@
-from rest_framework.decorators import api_view
 from django.db import transaction
-from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveUpdateDestroyAPIView
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
+from rest_framework.viewsets import ModelViewSet
+
 from .models import Product, Category, Review
 from .serializers import (
     ProductSerializer,
@@ -17,20 +20,26 @@ from .serializers import (
 )
 
 
+class TotalPagination(PageNumberPagination):
+    def get_paginated_response(self, data):
+        return Response({
+            'total': self.page.paginator.count,
+            'next': self.get_next_link(),
+            'previous': self.get_previous_link(),
+            'results': data,
+        })
+
+
 # --- PRODUCTS ---
 
-@api_view(http_method_names=['GET', 'POST'])
-def products_list_api_view(request):
-    if request.method == 'GET':
-        products = Product.objects.all()
-        data = ProductSerializer(products, many=True).data
-        return Response(data=data, status=status.HTTP_200_OK)
+class ProductListAPIView(ListCreateAPIView):
+    queryset = Product.objects.all()
+    serializer_class = ProductSerializer
+    pagination_class = TotalPagination
 
-    elif request.method == 'POST':
+    def post(self, request, *args, **kwargs):
         serializer = ProductValidateSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(status=status.HTTP_400_BAD_REQUEST,
-                            data=serializer.errors)
+        serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
             product = Product.objects.create(
@@ -44,23 +53,15 @@ def products_list_api_view(request):
                         status=status.HTTP_201_CREATED)
 
 
-@api_view(http_method_names=['GET', 'PUT', 'DELETE'])
-def products_detail_api_view(request, id):
-    try:
-        product = Product.objects.get(id=id)
-    except Product.DoesNotExist:
-        return Response(status=status.HTTP_404_NOT_FOUND,
-                        data={'error': 'product not found!'})
+class ProductDetailAPIView(RetrieveUpdateDestroyAPIView):
+    queryset = Product.objects.all()
+    serializer_class = ProductDetailSerializer
+    lookup_field = 'id'
 
-    if request.method == 'GET':
-        data = ProductDetailSerializer(product, many=False).data
-        return Response(data=data)
-
-    elif request.method == 'PUT':
+    def put(self, request, *args, **kwargs):
+        product = self.get_object()
         serializer = ProductValidateSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(status=status.HTTP_400_BAD_REQUEST,
-                            data=serializer.errors)
+        serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
             product.title = serializer.validated_data.get('title')
@@ -72,32 +73,24 @@ def products_detail_api_view(request, id):
         return Response(data=ProductDetailSerializer(product).data,
                         status=status.HTTP_200_OK)
 
-    elif request.method == 'DELETE':
-        product.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
 
-
-@api_view(http_method_names=['GET'])
-def products_reviews_list_api_view(request):
-    products = Product.objects.all()
-    data = ProductReviewsSerializer(products, many=True).data
-    return Response(data=data, status=status.HTTP_200_OK)
+class ProductReviewsListAPIView(ListAPIView):
+    queryset = Product.objects.all()
+    serializer_class = ProductReviewsSerializer
+    pagination_class = TotalPagination
 
 
 # --- CATEGORIES ---
 
-@api_view(http_method_names=['GET', 'POST'])
-def categories_list_api_view(request):
-    if request.method == 'GET':
-        categories = Category.objects.all()
-        data = CategorySerializer(categories, many=True).data
-        return Response(data=data, status=status.HTTP_200_OK)
+class CategoryViewSet(ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+    lookup_field = 'id'
+    pagination_class = TotalPagination
 
-    elif request.method == 'POST':
+    def create(self, request, *args, **kwargs):
         serializer = CategoryValidateSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(status=status.HTTP_400_BAD_REQUEST,
-                            data=serializer.errors)
+        serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
             category = Category.objects.create(
@@ -107,24 +100,10 @@ def categories_list_api_view(request):
         return Response(data=CategoryDetailSerializer(category).data,
                         status=status.HTTP_201_CREATED)
 
-
-@api_view(http_method_names=['GET', 'PUT', 'DELETE'])
-def categories_detail_api_view(request, id):
-    try:
-        category = Category.objects.get(id=id)
-    except Category.DoesNotExist:
-        return Response(status=status.HTTP_404_NOT_FOUND,
-                        data={'error': 'category not found!'})
-
-    if request.method == 'GET':
-        data = CategoryDetailSerializer(category, many=False).data
-        return Response(data=data)
-
-    elif request.method == 'PUT':
+    def update(self, request, *args, **kwargs):
+        category = self.get_object()
         serializer = CategoryValidateSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(status=status.HTTP_400_BAD_REQUEST,
-                            data=serializer.errors)
+        serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
             category.name = serializer.validated_data.get('name')
@@ -133,25 +112,18 @@ def categories_detail_api_view(request, id):
         return Response(data=CategoryDetailSerializer(category).data,
                         status=status.HTTP_200_OK)
 
-    elif request.method == 'DELETE':
-        category.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
 
 # --- REVIEWS ---
 
-@api_view(http_method_names=['GET', 'POST'])
-def reviews_list_api_view(request):
-    if request.method == 'GET':
-        reviews = Review.objects.all()
-        data = ReviewSerializer(reviews, many=True).data
-        return Response(data=data, status=status.HTTP_200_OK)
+class ReviewViewSet(ModelViewSet):
+    queryset = Review.objects.all()
+    serializer_class = ReviewSerializer
+    lookup_field = 'id'
+    pagination_class = TotalPagination
 
-    elif request.method == 'POST':
+    def create(self, request, *args, **kwargs):
         serializer = ReviewValidateSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(status=status.HTTP_400_BAD_REQUEST,
-                            data=serializer.errors)
+        serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
             review = Review.objects.create(
@@ -163,24 +135,10 @@ def reviews_list_api_view(request):
         return Response(data=ReviewDetailSerializer(review).data,
                         status=status.HTTP_201_CREATED)
 
-
-@api_view(http_method_names=['GET', 'PUT', 'DELETE'])
-def reviews_detail_api_view(request, id):
-    try:
-        review = Review.objects.get(id=id)
-    except Review.DoesNotExist:
-        return Response(status=status.HTTP_404_NOT_FOUND,
-                        data={'error': 'review not found!'})
-
-    if request.method == 'GET':
-        data = ReviewDetailSerializer(review, many=False).data
-        return Response(data=data)
-
-    elif request.method == 'PUT':
+    def update(self, request, *args, **kwargs):
+        review = self.get_object()
         serializer = ReviewValidateSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(status=status.HTTP_400_BAD_REQUEST,
-                            data=serializer.errors)
+        serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
             review.text = serializer.validated_data.get('text')
@@ -190,7 +148,3 @@ def reviews_detail_api_view(request, id):
 
         return Response(data=ReviewDetailSerializer(review).data,
                         status=status.HTTP_200_OK)
-
-    elif request.method == 'DELETE':
-        review.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
