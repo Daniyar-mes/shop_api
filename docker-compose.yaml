@@ -1,0 +1,30 @@
+services:
+  shop_backend:
+    build:
+      context: .
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    restart: on-failure
+    ports:
+      - '8001:8000'
+    env_file:
+      - .env
+    environment:
+      DB_HOST: shop_data
+      DB_NAME: shop_db
+      DB_USER: postgres
+      DB_PASSWORD: '12345'
+      DB_PORT: '5432'
+    depends_on:
+      - shop_data
+
+  shop_data:
+    image: 'postgres:16'
+    environment:
+      POSTGRES_DB: shop_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: '12345'
+    volumes:
+      - 'data:/var/lib/postgresql/data'
+
+volumes:
+  data:
