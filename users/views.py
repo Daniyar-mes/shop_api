@@ -1,28 +1,31 @@
 import random
-from django.db import transaction
 from django.contrib.auth import authenticate
-from django.contrib.auth.models import User
+from django.db import transaction
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import ConfirmCode
+from .models import CustomUser, ConfirmCode
 from .serializers import UserRegistrSerializer, UserAuthSerializer, ConfirmUserSerializer
 
 
 class RegistrationAPIView(APIView):
+    serializer_class = UserRegistrSerializer
+
     def post(self, request):
         serializer = UserRegistrSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        username = serializer.validated_data['username']
+        email = serializer.validated_data['email']
         password = serializer.validated_data['password']
+        phone_number = serializer.validated_data.get('phone_number')
 
         with transaction.atomic():
-            user = User.objects.create_user(
-                username=username,
+            user = CustomUser.objects.create_user(
+                email=email,
                 password=password,
+                phone_number=phone_number,
                 is_active=False
             )
             code = str(random.randint(100000, 999999))
@@ -30,11 +33,13 @@ class RegistrationAPIView(APIView):
 
         return Response(
             status=status.HTTP_201_CREATED,
-            data={'user_id': user.id, 'code': code}
+            data={'user_id': user.id, 'email': user.email, 'code': code}
         )
 
 
 class ConfirmUserAPIView(APIView):
+    serializer_class = ConfirmUserSerializer
+
     def post(self, request):
         serializer = ConfirmUserSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -62,14 +67,16 @@ class ConfirmUserAPIView(APIView):
 
 
 class AuthorizationAPIView(APIView):
+    serializer_class = UserAuthSerializer
+
     def post(self, request):
         serializer = UserAuthSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        username = serializer.validated_data['username']
+        email = serializer.validated_data['email']
         password = serializer.validated_data['password']
 
-        user = authenticate(username=username, password=password)
+        user = authenticate(username=email, password=password)
 
         if user is not None:
             token, _ = Token.objects.get_or_create(user=user)
