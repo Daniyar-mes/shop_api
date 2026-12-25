@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
 from .models import Product, Category, Review
+from .permissions import IsModerator, IsRegularUserOrReadOnly
 from .serializers import (
     ProductSerializer,
     ProductDetailSerializer,
@@ -36,6 +37,7 @@ class ProductListAPIView(ListCreateAPIView):
     queryset = Product.objects.all()
     serializer_class = ProductSerializer
     pagination_class = TotalPagination
+    permission_classes = [IsModerator | IsRegularUserOrReadOnly]
 
     def post(self, request, *args, **kwargs):
         serializer = ProductValidateSerializer(data=request.data)
@@ -57,6 +59,7 @@ class ProductDetailAPIView(RetrieveUpdateDestroyAPIView):
     queryset = Product.objects.all()
     serializer_class = ProductDetailSerializer
     lookup_field = 'id'
+    permission_classes = [IsModerator | IsRegularUserOrReadOnly]
 
     def put(self, request, *args, **kwargs):
         product = self.get_object()
