@@ -5,9 +5,19 @@ from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import CustomUser, ConfirmCode
-from .serializers import UserRegistrSerializer, UserAuthSerializer, ConfirmUserSerializer
+from .serializers import (
+    UserRegistrSerializer,
+    UserAuthSerializer,
+    ConfirmUserSerializer,
+    CustomTokenObtainPairSerializer,
+)
+
+
+class CustomTokenObtainPairView(TokenObtainPairView):
+    serializer_class = CustomTokenObtainPairSerializer
 
 
 class RegistrationAPIView(APIView):
@@ -20,12 +30,14 @@ class RegistrationAPIView(APIView):
         email = serializer.validated_data['email']
         password = serializer.validated_data['password']
         phone_number = serializer.validated_data.get('phone_number')
+        birthdate = serializer.validated_data.get('birthdate')
 
         with transaction.atomic():
             user = CustomUser.objects.create_user(
                 email=email,
                 password=password,
                 phone_number=phone_number,
+                birthdate=birthdate,
                 is_active=False
             )
             code = str(random.randint(100000, 999999))

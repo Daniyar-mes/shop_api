@@ -19,6 +19,7 @@ from .serializers import (
     ReviewDetailSerializer,
     ReviewValidateSerializer,
 )
+from common.validators import validate_user_age
 
 
 class TotalPagination(PageNumberPagination):
@@ -40,16 +41,17 @@ class ProductListAPIView(ListCreateAPIView):
     permission_classes = [IsModerator | IsRegularUserOrReadOnly]
 
     def post(self, request, *args, **kwargs):
+        validate_user_age(request)
         serializer = ProductValidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
             product = Product.objects.create(
-                title=serializer.validated_data.get('title'),
-                description=serializer.validated_data.get('description'),
-                price=serializer.validated_data.get('price'),
-                category_id=serializer.validated_data.get('category_id')
-            )
+            title=serializer.validated_data.get('title'),
+            description=serializer.validated_data.get('description'),
+            price=serializer.validated_data.get('price'),
+            category_id=serializer.validated_data.get('category_id')
+        )
 
         return Response(data=ProductDetailSerializer(product).data,
                         status=status.HTTP_201_CREATED)
